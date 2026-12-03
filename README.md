@@ -51,9 +51,13 @@ Options:
   --todoist-label TEXT      label in todoist for all created tasks  [default:
                             web-archive]
   --todoist-project TEXT    project in todoist for all created tasks
-                            [default: Learning]
+                            [default: Web Archive]
+  --wait-timeout FLOAT      Maximum seconds to wait for an internet connection
+                            [default: 120]
   --help                    Show this message and exit.
 ```
+
+You can also configure `--wait-timeout` via the `CLEAN_WORKSPACE_WAIT_TIMEOUT` environment variable.
 
 ## Development
 
