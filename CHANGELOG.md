@@ -7,6 +7,13 @@
 
 
 
+## [0.10.1](https://github.com/iloveitaly/clean-browser/compare/v0.10.0...v0.10.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* harden browser restart, Todoist deduplication, URL parsing, and offline timeout ([f7ad6fb](https://github.com/iloveitaly/clean-browser/commit/f7ad6fba28891fcc7a0e2f5f79151236a39a4d57))
+
 ## [0.10.0](https://github.com/iloveitaly/clean-browser/compare/v0.9.1...v0.10.0) (2026-09-28)
 
 
