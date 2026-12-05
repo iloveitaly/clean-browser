@@ -4,7 +4,15 @@ version = "0.10.0"
 description = "Collect all browser URLs, output to terminal, and archive to todoist. Useful for cleaning up your workspace at the end of the day, without loosing important urls."
 keywords = ["todoist", "browser", "productivity"]
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
 dependencies = [
     "pyobjc-framework-ScriptingBridge>=10.3.1",
     "todoist-api-python>=4.0.0",
@@ -41,6 +49,7 @@ dev = [
     "coverage>=7.16.0",
     "pytest-cov>=7.1.0",
     "covdefaults>=2.3.0",
+    "beautiful-traceback>=1.0.2",
 ]
 
 [tool.pyright]

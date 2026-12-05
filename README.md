@@ -105,6 +105,12 @@ api = TodoistAPI(_todoist_api_key())
 - <https://gist.github.com/aleks-mariusz/cc27b21f2c5b91fbd285>
 - <https://github.com/tominsam/shelf-python/blob/f357d9b147fa651034b71501edabf65f59d5befa/extractors/ComAppleSafari.py#L11>
 
+## Local CLI development
+
+Run `just install_editable` to install this checkout globally in editable mode. Source changes are reflected without reinstalling.
+
+This requires `uv`, `just`, `zsh`, and `jq`. If mise is available, the recipe also updates every installed `pipx:clean-workspace` environment so mise can use the local checkout. Re-run after mise upgrades, which replace those editable installations.
+
 
 ---
 
