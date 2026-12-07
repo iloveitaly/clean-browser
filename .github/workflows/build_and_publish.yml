@@ -26,7 +26,7 @@ jobs:
         with:
           # full history so `gitleaks git` in `just lint` can scan every commit
           fetch-depth: 0
-      - uses: jdx/mise-action@v5.3.0
+      - uses: jdx/mise-action@v5.5.0
       - uses: iloveitaly/github-action-direnv-load-and-mask@master
       - run: uv sync --all-extras
       - run: just lint
@@ -41,7 +41,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5.3.0
+      - uses: jdx/mise-action@v5.5.0
       # No -g: write the matrix pin into this repo's mise.toml, not ~/.config/mise.
       - run: mise use --path mise.toml python@${{ matrix.python-version }}
       - run: uv venv --clear
@@ -83,7 +83,7 @@ jobs:
         with:
           # Check out branch instead of detached HEAD so bare git push works
           ref: ${{ github.ref_name }}
-      - uses: jdx/mise-action@v5.3.0
+      - uses: jdx/mise-action@v5.5.0
       - uses: iloveitaly/github-action-direnv-load-and-mask@master
       - run: uv sync --all-extras
       - run: uv build
