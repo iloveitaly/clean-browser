@@ -1,4 +1,6 @@
+import contextlib
 import datetime
+import io
 import os
 import plistlib
 import re
@@ -64,6 +66,11 @@ APP_BUNDLE_IDS = {
 }
 # SBApplication.setTimeout_ takes AppleEvent ticks (1/60s); 600 ticks = 10s
 SB_TIMEOUT_TICKS = 10 * 60
+# Wait briefly after termination so macOS LaunchServices finishes deregistering
+# the dead process (opening too early can fail with error -600).
+LAUNCHSERVICES_SETTLE_DELAY = 1.5
+REOPEN_MAX_ATTEMPTS = 3
+REOPEN_RETRY_DELAY = 1.5
 SAFARI_BOOKMARKS_PATH = Path.home() / "Library" / "Safari" / "Bookmarks.plist"
 
 
@@ -168,6 +175,32 @@ def _wait_until_stopped(bundle_id: str, timeout: float) -> list[Any]:
     ]
 
 
+def _reopen_application(
+    app_name: str,
+    *,
+    settle_delay: float = LAUNCHSERVICES_SETTLE_DELAY,
+    max_attempts: int = REOPEN_MAX_ATTEMPTS,
+    retry_delay: float = REOPEN_RETRY_DELAY,
+) -> bool:
+    if settle_delay > 0:
+        time.sleep(settle_delay)
+
+    returncode = 0
+    for attempt in range(1, max_attempts + 1):
+        result = subprocess.run(["open", "-g", "-a", app_name], check=False)
+        returncode = getattr(result, "returncode", 0)
+        if returncode == 0:
+            return True
+        if attempt < max_attempts and retry_delay > 0:
+            time.sleep(retry_delay)
+
+    print(
+        f"Warning: failed to reopen {app_name} after {max_attempts} attempts (exit code {returncode})",
+        flush=True,
+    )
+    return False
+
+
 def restart_application(
     app_name: str, bundle_id: str | None = None, timeout: float = 10.0
 ) -> None:
@@ -181,7 +214,7 @@ def restart_application(
             ],
             check=False,
         )
-        subprocess.run(["open", "-g", "-a", app_name], check=False)
+        _reopen_application(app_name)
         return
 
     apps = [
@@ -201,14 +234,15 @@ def restart_application(
     survivors = _wait_until_stopped(bundle_id, timeout)
     for app in survivors:
         print(
-            f"{app_name} (PID {app.processIdentifier()}) did not quit cleanly; force-terminating"
+            f"{app_name} (PID {app.processIdentifier()}) did not quit cleanly; force-terminating",
+            flush=True,
         )
         app.forceTerminate()
 
     if survivors:
         _wait_until_stopped(bundle_id, 2.0)
 
-    subprocess.run(["open", "-g", "-a", app_name], check=False)
+    _reopen_application(app_name)
 
 
 def quit_browsers():
@@ -356,7 +390,7 @@ def clean_workspace(
     browser_urls = [x for x in browser_urls if x[0] not in existing_archived_links]
 
     if not browser_urls:
-        print("no urls to add, exiting")
+        print("no urls to add, exiting", flush=True)
         # still could be urls we don't care about and over time this could junk up browser processes in my experience
         quit_browsers()
         sys.exit()
@@ -432,6 +466,10 @@ def main(
     todoist_project,
     wait_timeout,
 ):
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        with contextlib.suppress(ValueError, io.UnsupportedOperation):
+            sys.stdout.reconfigure(line_buffering=True)
+
     wait_for_internet_connection(wait_timeout)
 
     if not _todoist_api_key():

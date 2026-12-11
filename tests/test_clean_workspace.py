@@ -60,6 +60,7 @@ class TestRestartApplication:
         fake_app, state = _make_fake_running_app(terminates_on_terminate=True)
         sub_calls: list[list[str]] = []
         run_loop_ticks: list[object] = []
+        sleeps: list[float] = []
 
         monkeypatch.setattr(
             clean_workspace,
@@ -78,9 +79,16 @@ class TestRestartApplication:
             ),
         )
         monkeypatch.setattr(
+            clean_workspace.time,
+            "sleep",
+            lambda secs: sleeps.append(secs),
+        )
+        monkeypatch.setattr(
             clean_workspace.subprocess,
             "run",
-            lambda cmd, **_kwargs: sub_calls.append(cmd),
+            lambda cmd, **_kwargs: (
+                sub_calls.append(cmd) or SimpleNamespace(returncode=0)
+            ),
         )
 
         clean_workspace.restart_application("Safari", timeout=1.0)
@@ -88,6 +96,7 @@ class TestRestartApplication:
         assert state["terminate_calls"] == 1
         assert state["force_calls"] == 0
         assert len(run_loop_ticks) >= 1
+        assert sleeps == [clean_workspace.LAUNCHSERVICES_SETTLE_DELAY]
         assert sub_calls == [["open", "-g", "-a", "Safari"]]
 
     def test_stuck_app_is_force_terminated_after_timeout(
@@ -118,10 +127,13 @@ class TestRestartApplication:
             "monotonic",
             lambda: next(monotonic_values, 100.0),
         )
+        monkeypatch.setattr(clean_workspace.time, "sleep", lambda _secs: None)
         monkeypatch.setattr(
             clean_workspace.subprocess,
             "run",
-            lambda cmd, **_kwargs: sub_calls.append(cmd),
+            lambda cmd, **_kwargs: (
+                sub_calls.append(cmd) or SimpleNamespace(returncode=0)
+            ),
         )
 
         clean_workspace.restart_application("Safari", timeout=0.1)
@@ -133,14 +145,90 @@ class TestRestartApplication:
         assert state["force_calls"] == 1
         assert sub_calls == [["open", "-g", "-a", "Safari"]]
 
+    def test_reopen_retries_after_transient_launchservices_failure(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        fake_app, _state = _make_fake_running_app(terminates_on_terminate=True)
+        sub_calls: list[list[str]] = []
+        sleeps: list[float] = []
+        returncodes = iter([1, 0])
+
+        monkeypatch.setattr(
+            clean_workspace,
+            "NSRunningApplication",
+            SimpleNamespace(
+                runningApplicationsWithBundleIdentifier_=lambda _bid: [fake_app]
+            ),
+        )
+        monkeypatch.setattr(
+            clean_workspace,
+            "NSRunLoop",
+            SimpleNamespace(
+                currentRunLoop=lambda: SimpleNamespace(runUntilDate_=lambda _date: None)
+            ),
+        )
+        monkeypatch.setattr(
+            clean_workspace.time, "sleep", lambda secs: sleeps.append(secs)
+        )
+        monkeypatch.setattr(
+            clean_workspace.subprocess,
+            "run",
+            lambda cmd, **_kwargs: (
+                sub_calls.append(cmd) or SimpleNamespace(returncode=next(returncodes))
+            ),
+        )
+
+        clean_workspace.restart_application("Google Chrome", timeout=1.0)
+
+        assert sub_calls == [
+            ["open", "-g", "-a", "Google Chrome"],
+            ["open", "-g", "-a", "Google Chrome"],
+        ]
+        assert sleeps == [
+            clean_workspace.LAUNCHSERVICES_SETTLE_DELAY,
+            clean_workspace.REOPEN_RETRY_DELAY,
+        ]
+        assert capsys.readouterr().out == ""
+
+    def test_reopen_logs_warning_when_all_attempts_fail(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        sub_calls: list[list[str]] = []
+        sleeps: list[float] = []
+
+        monkeypatch.setattr(
+            clean_workspace.time, "sleep", lambda secs: sleeps.append(secs)
+        )
+        monkeypatch.setattr(
+            clean_workspace.subprocess,
+            "run",
+            lambda cmd, **_kwargs: (
+                sub_calls.append(cmd) or SimpleNamespace(returncode=1)
+            ),
+        )
+
+        ok = clean_workspace._reopen_application(
+            "Google Chrome", settle_delay=0.5, max_attempts=3, retry_delay=0.25
+        )
+
+        assert ok is False
+        assert len(sub_calls) == 3
+        assert sleeps == [0.5, 0.25, 0.25]
+        out = capsys.readouterr().out
+        assert "failed to reopen Google Chrome" in out
+        assert "exit code 1" in out
+
     def test_unknown_app_uses_applescript_with_timeout_and_background_open(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         sub_calls: list[list[str]] = []
+        monkeypatch.setattr(clean_workspace.time, "sleep", lambda _secs: None)
         monkeypatch.setattr(
             clean_workspace.subprocess,
             "run",
-            lambda cmd, **_kwargs: sub_calls.append(cmd),
+            lambda cmd, **_kwargs: (
+                sub_calls.append(cmd) or SimpleNamespace(returncode=0)
+            ),
         )
 
         clean_workspace.restart_application("CustomBrowser", timeout=5.0)
