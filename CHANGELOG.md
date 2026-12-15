@@ -7,6 +7,13 @@
 
 
 
+## [0.10.2](https://github.com/iloveitaly/clean-browser/compare/v0.10.1...v0.10.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* retry reopening apps after LaunchServices settle ([cb14508](https://github.com/iloveitaly/clean-browser/commit/cb145085821c99adbea684d851dde36985b57cfc))
+
 ## [0.10.1](https://github.com/iloveitaly/clean-browser/compare/v0.10.0...v0.10.1) (2026-12-05)
 
 
